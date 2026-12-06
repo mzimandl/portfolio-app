@@ -79,7 +79,7 @@ instruments(
 transactions(
   id PK, date, instrument_id -> instruments,
   kind CHECK IN ('buy','sell','deposit','withdrawal','dividend','staking_reward',
-                 'staking_correction','split','fee'),
+                 'staking_correction','coin_fee','split','fee'),
   quantity,        -- units; always positive, direction comes from kind
   price,           -- per unit, in `currency` (NULL for deposit/dividend/staking)
   amount,          -- cash amount in `currency` (deposit/withdrawal/dividend)
@@ -197,6 +197,11 @@ the Overview, and Eurostat's consumer price index for returns after inflation (m
   They were first imported as sells at price 0, which booked a loss on the oldest bought units.
   Since migration 4 they are `staking_correction` rows: removed from the staking units held,
   with no realised loss. A sell at price 0 remains the way to record units really lost.
+
+- **Fees paid in coins** — they had been entered as sells at the day's price with the proceeds
+  as the fee, which realised a profit that never was. Since migration 10 they are `coin_fee`
+  rows: the units leave the oldest lots, their cost counts as a fee, and nothing is realised.
+  The migration converts the sells with the note those rows were entered with.
 
 - **No `reinvested` flag** — the old app marked sales whose proceeds went into other
   investments, because it dropped sold positions from its totals. Here the sale and the next buy

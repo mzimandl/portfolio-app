@@ -66,8 +66,8 @@ class Position:
     realised: float = 0.0  # proceeds of sales minus what the sold units had cost
     sales: list[Sale] = field(default_factory=list)
     invested: float = 0.0  # buys and deposits
-    returned: float = 0.0  # sells and withdrawals
-    fees: float = 0.0
+    returned: float = 0.0  # sells and withdrawals; units paid as a fee, at their cost
+    fees: float = 0.0  # in money, and units paid as a fee at their cost
     dividends: float = 0.0
     # Cash put in minus cash taken out, in the instrument's currency, as a running total.
     # A manual valuation is topped up with the cash that moved since it was entered.
@@ -152,6 +152,32 @@ class Position:
             # More than staking ever gave: the rest are bought units, lost.
             self._sell(day, remaining, 0.0)
 
+    def _pay_with_units(self, quantity: float) -> tuple[float, float]:
+        """Remove units paid as a fee, oldest first, without selling them.
+
+        Returns what they had cost, in the instrument's currency and in base currency.
+        Units beyond those held cost nothing.
+        """
+        cost = cost_base = 0.0
+        remaining = quantity
+        while remaining > _NO_QUANTITY and self.lots:
+            lot = self.lots[0]
+            if lot.quantity <= remaining + _NO_QUANTITY:
+                cost += lot.cost
+                cost_base += lot.cost_base
+                remaining -= lot.quantity
+                self.lots.pop(0)
+                continue
+            share = remaining / lot.quantity
+            cost += lot.cost * share
+            cost_base += lot.cost_base * share
+            lot.cost -= lot.cost * share
+            lot.cost_base -= lot.cost_base * share
+            lot.paid -= lot.paid * share
+            lot.quantity -= remaining
+            remaining = 0.0
+        return cost, cost_base
+
     def _add_cash(self, day: date, amount: float) -> None:
         self.cash_dates.append(day)
         self.cash_running.append((self.cash_running[-1] if self.cash_running else 0.0) + amount)
@@ -214,6 +240,14 @@ def apply(
     elif kind is K.STAKING_CORRECTION:
         position.quantity -= event.quantity
         position._take_back_staking(event.date, event.quantity)
+    elif kind is K.COIN_FEE:
+        # As if the units were sold at what they had cost and that money paid as the fee:
+        # no profit is realised, the fee is their cost, and no money changes hands.
+        position.quantity -= event.quantity
+        cost, cost_base = position._pay_with_units(event.quantity)
+        position.fees += cost_base
+        position.returned += cost_base
+        position._add_cash(event.date, -cost)
     elif kind is K.SPLIT:
         position.quantity *= event.split_ratio
         for lot in position.lots:

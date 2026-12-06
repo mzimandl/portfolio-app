@@ -60,7 +60,8 @@ SECTIONS: dict[str, list[Term]] = {
         Term(
             "Realised profit",
             "On units sold: what you got for them − what they had cost.",
-            "Units lost (sold at price 0) count their cost as a loss.",
+            "Units lost (sold at price 0) count their cost as a loss. Coins paid as a fee "
+            "realise nothing: what they had cost counts as a fee.",
             "Overview (Sales)",
         ),
         Term(

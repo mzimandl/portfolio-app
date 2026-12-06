@@ -154,6 +154,7 @@ KIND_LABELS = {
     TransactionKind.DIVIDEND: N_("Dividend"),
     TransactionKind.STAKING_REWARD: N_("Staking reward"),
     TransactionKind.STAKING_CORRECTION: N_("Staking correction"),
+    TransactionKind.COIN_FEE: N_("Fee paid in coins"),
     TransactionKind.SPLIT: N_("Split"),
     TransactionKind.FEE: N_("Fee only"),
 }

@@ -45,7 +45,8 @@ SECTIONS_CS: dict[str, list[Term]] = {
         Term(
             "Realizovaný zisk",
             "U prodaných kusů: kolik jste za ně dostali − kolik stály.",
-            "Ztracené kusy (prodané za cenu 0) se počítají celou pořizovací cenou jako ztráta.",
+            "Ztracené kusy (prodané za cenu 0) se počítají celou pořizovací cenou jako ztráta. "
+            "Mince zaplacené jako poplatek nic nerealizují: jejich pořizovací cena je poplatek.",
             "Přehled (Prodeje)",
         ),
         Term(

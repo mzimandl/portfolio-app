@@ -190,6 +190,31 @@ def test_staking_correction_takes_back_free_units_without_a_loss(book):
     assert row.total_profit == pytest.approx(10.5 * 50 - 400)
 
 
+def test_coin_fee_removes_the_oldest_units_and_counts_their_cost_as_a_fee(book):
+    coin = book.instrument("C", type="crypto")
+    book.prices(coin, {day(1): 40, day(2): 60, day(3): 80, day(10): 50})
+    book.buy(coin, day(1), 10, 40)  # 400
+    book.buy(coin, day(2), 10, 60)  # 600
+    book.tx(coin, day(3), K.COIN_FEE, quantity=15)  # all of the first lot, 5 of the second
+    data = book.load()
+    row = only(overview(data, day(10)), "C")
+
+    assert row.quantity == pytest.approx(5)
+    assert row.cost_basis == pytest.approx(5 * 60)
+    assert row.realised_profit == pytest.approx(0)
+    assert row.fees == pytest.approx(400 + 5 * 60)
+    assert row.returned == pytest.approx(700)
+    # What was put in (1000) against what is left (5 × 50): the fee is lost money, once.
+    assert row.net_profit == pytest.approx(5 * 50 - 1000)
+    assert sales(data, day(10)) == []
+    assert taxes.years(data, [coin]) == []
+
+    fee_day = timeseries.instrument_daily(data, coin, day(3))[-1]
+    assert (fee_day.put_in, fee_day.taken_out) == (0, 0)  # no money moved
+    assert fee_day.value == pytest.approx(5 * 80)
+    assert fee_day.net_profit == pytest.approx(5 * 80 - 1000)
+
+
 def test_staking_correction_beyond_the_rewards_loses_bought_units(book):
     coin = book.instrument("C", type="crypto")
     book.prices(coin, {day(10): 50})

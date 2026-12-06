@@ -25,6 +25,7 @@ class TransactionKind(StrEnum):
     DIVIDEND = "dividend"
     STAKING_REWARD = "staking_reward"
     STAKING_CORRECTION = "staking_correction"  # staking units taken back
+    COIN_FEE = "coin_fee"  # a fee paid with units of the instrument itself
     SPLIT = "split"
     FEE = "fee"  # a charge on its own, not tied to another transaction
 
@@ -46,7 +47,7 @@ K = TransactionKind
 
 # Which optional fields each kind uses: field -> kinds where it is required / merely allowed.
 _REQUIRED: dict[str, set[TransactionKind]] = {
-    "quantity": {K.BUY, K.SELL, K.STAKING_REWARD, K.STAKING_CORRECTION},
+    "quantity": {K.BUY, K.SELL, K.STAKING_REWARD, K.STAKING_CORRECTION, K.COIN_FEE},
     "price": {K.BUY, K.SELL},
     "amount": {K.DEPOSIT, K.WITHDRAWAL, K.DIVIDEND},
     "currency": {K.BUY, K.SELL, K.DEPOSIT, K.WITHDRAWAL, K.DIVIDEND},

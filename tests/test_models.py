@@ -21,6 +21,7 @@ VALID = {
     K.DIVIDEND: dict(amount=D("8.5"), currency="USD", tax=D("1.5")),
     K.STAKING_REWARD: dict(quantity=D("0.00000123")),
     K.STAKING_CORRECTION: dict(quantity=D("0.00000123")),
+    K.COIN_FEE: dict(quantity=D("0.0002")),
     K.SPLIT: dict(split_ratio=D("10")),
     K.FEE: dict(fee=D("35")),
 }

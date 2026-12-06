@@ -48,6 +48,7 @@ CS: dict[str, str] = {
     "Dividend": "Dividenda",
     "Staking reward": "Odměna ze stakingu",
     "Staking correction": "Oprava stakingu",
+    "Fee paid in coins": "Poplatek v mincích",
     "Split": "Split",
     "Fee only": "Jen poplatek",
     "Since start": "Od začátku",

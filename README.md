@@ -79,6 +79,7 @@ Numbers are always positive; the kind gives the direction.
 | `dividend` | amount, currency, optional tax | The net amount received; tax is what was withheld. |
 | `staking_reward` | quantity | Units received for free. |
 | `staking_correction` | quantity | Staking units taken back. They come off the staking units you hold, with no loss. |
+| `coin_fee` | quantity | A fee paid with units of the instrument, such as a crypto transfer fee. The oldest units leave and what they had cost counts as a fee. Nothing is sold, so no profit is realised. |
 | `split` | ratio | New units per old unit, e.g. 10 for a 10:1 split. |
 | `fee` | fee | A charge on its own, not tied to another transaction. |
 
@@ -111,9 +112,9 @@ split into price and exchange rate are the same whatever you paid with.
 | From exchange rate | Part of the unrealised profit: what those units cost in the instrument's currency, at today's rate, minus what you paid. |
 | Staking rewards | Part of the unrealised profit: staking units still held × today's price. |
 | From price | The rest of the unrealised profit. |
-| Realised profit | On units sold: what you got for them minus what they had cost. Units from staking cost nothing; units lost (sold at price 0) realise their cost as a loss. |
+| Realised profit | On units sold: what you got for them minus what they had cost. Units from staking cost nothing; units lost (sold at price 0) realise their cost as a loss. Units paid as a fee realise nothing. |
 | Profit | Unrealised + realised, which equals value + sold − bought. |
-| Net profit | Profit + dividends − fees. |
+| Net profit | Profit + dividends − fees. Units paid as a fee count as sold at their cost, and that cost as a fee. |
 | Return (time-weighted) | How the investments did, regardless of when money was added. Not annualised. On the day of a trade the holding is first valued at the trade's price, so new money earns only from the price it was invested at. |
 | Yearly return on your money | XIRR: the yearly rate earned given when each payment was made. |
 | Deepest drop | The largest fall of the time-weighted return from a high. Measured on the return, so new money does not hide it. |

@@ -97,11 +97,11 @@ tests/             one file per core module, plus test_ui_smoke.py
 ## Data model rules
 
 - One `transactions` ledger. Kinds: `buy`, `sell`, `deposit`, `withdrawal`, `dividend`,
-  `staking_reward`, `staking_correction`, `split`, `fee`. **Numbers are always positive**; the
+  `staking_reward`, `staking_correction`, `coin_fee`, `split`, `fee`. **Numbers are always positive**; the
   kind gives the direction. Adding a kind means: `models.py` (enum, `_REQUIRED`/`_ALLOWED`),
   a migration that rebuilds the table (SQLite cannot alter a CHECK; copy
-  `0004_staking_correction.sql`), `positions.apply`, the label in `ui/pages/transactions.py`,
-  `VALID` in `tests/test_models.py`, the README table.
+  `0010_coin_fee.sql`), `positions.apply`, the label in `ui/common.py` `KIND_LABELS` with
+  its Czech text, `VALID` in `tests/test_models.py`, the README table.
 - What the user types (quantity, price, amount, rate, fee) is stored as decimal TEXT and is a
   `Decimal` in `models`/`repo`. Market data is REAL. `load_data` turns everything into floats
   for the calculations; rounding happens only for display.
@@ -140,8 +140,9 @@ README table of definitions.
 
 - Sales use up the oldest units first (FIFO). Staking units cost nothing.
 - A `sell` at price 0 means units really lost; it realises their cost as a loss.
-- A transfer fee paid in coins is recorded as a `sell` at that day's market price with a
-  `fee` of the same amount in base currency: no cash effect, the fee shows under Fees.
+- A transfer fee paid in coins is a `coin_fee`: the units leave the oldest lots, their cost
+  counts both as returned and as a fee, so nothing is realised, net profit is unchanged and
+  no money moves (it is not in `put_in`/`taken_out`). It is not a sale on the Taxes page.
 - A `staking_correction` takes units back from staking lots first and realises no loss.
 - Returns: a fee counts as money put in, a dividend as money taken out, so returns include
   dividends and are after fees. `DayPoint.put_in` / `taken_out` already contain them.

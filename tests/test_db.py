@@ -153,6 +153,46 @@ def test_migration_4_turns_negative_staking_sells_into_corrections(tmp_path):
     assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
+def test_migration_10_turns_coin_fee_sells_into_coin_fees(tmp_path):
+    from importlib import resources
+
+    source = resources.files("portfolio.core") / "migrations"
+    for entry in source.iterdir():
+        if entry.name.endswith(".sql") and entry.name < "0010":
+            (tmp_path / entry.name).write_text(entry.read_text())
+    connection = db.connect(":memory:")
+    assert db.migrate(connection, tmp_path) == 9
+    connection.executescript(
+        """
+        INSERT INTO currencies VALUES ('EUR');
+        INSERT INTO instrument_types VALUES ('crypto');
+        INSERT INTO instruments (ticker, type, currency, valuation)
+            VALUES ('ETH', 'crypto', 'EUR', 'yahoo');
+        INSERT INTO transactions (date, instrument_id, kind, quantity, price, currency, fx_rate,
+                                  fee, note)
+            VALUES ('2022-06-01', 1, 'sell', '0.002', '1700', 'EUR', '25', '85',
+                    'Transfer fee paid in coins: sold at the day''s price, same amount as fee'),
+                   ('2024-02-28', 1, 'sell', '0.1', '2000', 'EUR', '25', '10', 'A real sale');
+        """
+    )
+    connection.commit()
+
+    assert db.migrate(connection) >= 10
+    rows = [
+        tuple(row)
+        for row in connection.execute(
+            "SELECT id, kind, quantity, price, currency, fx_rate, fee, note FROM transactions"
+        )
+    ]
+    assert rows == [
+        (1, "coin_fee", "0.002", None, None, None, "0", None),
+        (2, "sell", "0.1", "2000", "EUR", "25", "10", "A real sale"),
+    ]
+    indexes = {row[1] for row in connection.execute("PRAGMA index_list(transactions)")}
+    assert {"transactions_instrument_date", "transactions_date"} <= indexes
+    assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
 def test_migration_8_keeps_yahoo_results_and_adds_a_source(tmp_path):
     from importlib import resources
 
