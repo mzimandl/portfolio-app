@@ -102,13 +102,21 @@ def database(tmp_path, monkeypatch):
     st.cache_resource.clear()
 
 
-def run_page(name: str) -> AppTest:
+def run_page(name: str, **state) -> AppTest:
+    """The page on its own, with ``state`` set in the session first."""
+
     def script(page_name):
         import importlib
 
         importlib.import_module(f"portfolio.ui.pages.{page_name}").render()
 
-    return AppTest.from_function(script, args=(name,), default_timeout=TIMEOUT).run()
+    at = AppTest.from_function(script, args=(name,), default_timeout=TIMEOUT)
+    for key, value in state.items():
+        at.session_state[key] = value
+    return at.run()
+
+
+DETAILED = {"overview_view": "detailed"}  # the Overview's tables as st.dataframe
 
 
 def run_shell() -> AppTest:
@@ -256,7 +264,7 @@ def test_pending_split_can_be_added_from_the_banner(database):
 
 
 def test_overview_page(database):
-    at = clean(run_page("overview"))
+    at = clean(run_page("overview", **DETAILED))
     labels = {m.label: m.value for m in at.metric}
     # 2 shares x 150 USD x 23 = 6900, plus savings 1040
     assert labels["Value"] == "7\u00a0940"
@@ -385,7 +393,7 @@ def test_sector_and_country_are_entered_in_settings_and_spread_on_the_overview(d
     database.rollback()
     with database:
         repo.save_profile(database, Profile(1, "Technology", "United States", date(2024, 6, 1)))
-    at = clean(run_page("overview"))
+    at = clean(run_page("overview", **DETAILED))
     by_sector = at.dataframe[2].value
     assert list(by_sector["sector"]) == ["(savings)", "Technology"]  # no sector: by type
     by_country = at.dataframe[3].value
@@ -405,7 +413,7 @@ def test_target_allocation_is_set_in_settings_and_shown_on_the_overview(database
     assert repo.list_targets(database) == {"savings": D("40"), "stock": D("60")}
     database.rollback()
 
-    at = clean(run_page("overview"))
+    at = clean(run_page("overview", **DETAILED))
     assert "Against the target" in [s.value for s in at.subheader]
     at.number_input(key="overview_new_money").set_value(1000).run()
     table = clean(at).dataframe[1].value
@@ -577,7 +585,7 @@ def savings_apart(database, tmp_path):
 
 
 def test_overview_keeps_separate_types_out_of_the_headline(savings_apart):
-    at = clean(run_page("overview"))
+    at = clean(run_page("overview", **DETAILED))
     values = [m.value for m in at.metric if m.label == "Value"]
     assert values == ["6\u00a0900", "1\u00a0040"]  # investments, then savings
     by_label = {m.label: (m.value, m.delta) for m in at.metric}
@@ -630,5 +638,27 @@ def test_overview_rows_are_tinted_by_profit_or_loss(database):
     ).to_html()
     assert "rgba(46, 160, 67" in html and "rgba(218, 54, 51" in html
     # The page still gets the plain numbers.
-    at = clean(run_page("overview"))
+    at = clean(run_page("overview", **DETAILED))
     assert list(at.dataframe[4].value["total_profit"]) == [2500, 40]
+
+
+def test_overview_compact_view_puts_several_numbers_in_a_cell(database):
+    from portfolio.ui.pages import overview as page
+
+    # A part rounding to zero is left out; so is a missing one.
+    row = {"price_profit": 1550.4, "fx_profit": -350.0, "rewards": 0.3}
+    assert page._part_lines(row) == [("price", "+1\u00a0550"), ("exchange rate", "-350")]
+    assert page._part_lines({"price_profit": None}) == []
+    assert page._quantity(2.15) == "2,15" and page._quantity(20.0) == "20"
+
+    at = clean(run_page("overview"))  # compact is the default
+    assert not at.dataframe[0].value.empty  # only the narrow tables stay st.dataframe
+    tables = [h.proto.body for h in at.html]
+    # by type, by currency, sector and country, instruments
+    assert len(tables) == 5
+    instruments = tables[4]
+    # AAPL: 2 shares bought at 100 USD at 22, now 150 USD at 23. Price: 2 x 50 x 23 = 2300;
+    # exchange rate: 2 x 100 x (23 - 22) = 200; together 2500 of the cost 4400 (+56.8 %).
+    for text in ("AAPL", "+2\u00a0500", "+56,8\u00a0%", "+2\u00a0300", "+200", "rgba(46, 160, 67"):
+        assert text in instruments
+    assert "<script" not in instruments

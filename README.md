@@ -55,7 +55,7 @@ happens in **Transactions**.
 
 | Page | Shows |
 |---|---|
-| Overview | What you hold now, what it cost, and the profit split into price, exchange rate and staking. With a target allocation set, how far each type is from it and how to split new money. Below, every sale and what it realised, and the purchases still held with their age. |
+| Overview | What you hold now, what it cost, and the profit split into price, exchange rate and staking. *Compact* shows several numbers to a cell to fit the page; *Detailed* gives every number its own column, sortable by a click on its heading. With a target allocation set, how far each type is from it and how to split new money. Below, every sale and what it realised, and the purchases still held with their age. |
 | Performance | Returns for the portfolio, a type or one instrument; the deepest drop; by year and by month; each instrument's part of the profit; against the benchmark; new money per year or month. |
 | Charts | Value, money invested, profit and the drop from the high, day by day. |
 | Dividends | Received per year and instrument, yield on cost and on value, and what the price data says was due. |

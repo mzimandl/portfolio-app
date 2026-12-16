@@ -148,9 +148,37 @@ CS: dict[str, str] = {
     "From price": "Z ceny",
     "Part of the unrealised profit.": "Část nerealizovaného zisku.",
     "From exchange rate": "Z kurzu",
-    "Staking rewards": "Odměny ze stakingu",
+    "Staking rewards": "Z odměn",
     "Staking units you still hold, at today's price.":
         "Kusy ze stakingu, které ještě držíte, za dnešní cenu.",
+    "View": "Zobrazení",
+    "Compact": "Kompaktní",
+    "Detailed": "Podrobné",
+    "Compact: several numbers to a cell, to fit the page. Detailed: every number in its own "
+    "column; a click on a heading sorts by it.":
+        "Kompaktní: více čísel v jedné buňce, aby se tabulka vešla na stránku. Podrobné: každé "
+        "číslo ve vlastním sloupci; kliknutím na záhlaví se podle něj řadí.",
+    "The last price, and the average buy price of the units you still hold, in the "
+    "instrument's currency.":
+        "Poslední cena a průměrná nákupní cena kusů, které ještě držíte, v měně instrumentu.",
+    "And its share of the value of all investments.": "A její podíl na hodnotě všech investic.",
+    "Value minus cost of what you still hold; the percentage is of that cost.":
+        "Hodnota minus pořizovací cena toho, co ještě držíte; procento je z této ceny.",
+    "Of which": "Z toho",
+    "The unrealised profit by where it came from: price, exchange rate and staking rewards "
+    "held at today's price. Parts that are zero are left out.":
+        "Nerealizovaný zisk podle toho, odkud pochází: cena, kurz a odměny ze stakingu, které "
+        "ještě držíte, za dnešní cenu. Nulové složky se neuvádějí.",
+    "Profit plus dividends minus fees. Below, the profit: unrealised plus realised.":
+        "Zisk plus dividendy minus poplatky. Pod ním zisk: nerealizovaný plus realizovaný.",
+    "price": "cena",
+    "exchange rate": "kurz",
+    "staking": "staking",
+    "bought at": "nákup",
+    "now": "nyní",
+    "profit": "zisk",
+    "deposited": "vloženo",
+    "withdrawn": "vybráno",
     "Realised": "Realizovaný",
     "On units sold: what you got minus what they cost.":
         "U prodaných kusů: kolik jste dostali minus kolik stály.",

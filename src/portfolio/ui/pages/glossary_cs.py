@@ -34,10 +34,10 @@ SECTIONS_CS: dict[str, list[Term]] = {
             "Přehled",
         ),
         Term(
-            "Z ceny, z kurzu, odměny ze stakingu",
+            "Z ceny, z kurzu, z odměn",
             "Nerealizovaný zisk rozdělený podle toho, odkud pochází. Z kurzu: kolik stály vaše "
-            "kusy v jejich vlastní měně při dnešním kurzu, minus kolik jste zaplatili. Odměny "
-            "ze stakingu: kusy zdarma, které ještě držíte, za dnešní cenu. Z ceny: zbytek.",
+            "kusy v jejich vlastní měně při dnešním kurzu, minus kolik jste zaplatili. Z odměn: "
+            "kusy zdarma ze stakingu, které ještě držíte, za dnešní cenu. Z ceny: zbytek.",
             "Akcie v EUR může v eurech ztrácet a v korunách přesto vydělávat, když euro "
             "posílilo, a naopak.",
             "Přehled",

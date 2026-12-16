@@ -8,8 +8,9 @@ import streamlit as st
 from portfolio.core import repo
 from portfolio.core.analytics.allocation import allocation
 from portfolio.core.analytics.overview import OverviewRow, lots, overview, sales, summarize
-from portfolio.core.i18n import tr
+from portfolio.core.i18n import N_, tr
 from portfolio.ui import common
+from portfolio.ui.html_table import Column, Line, html_table
 
 
 def _money(label: str, help: str | None = None):
@@ -63,10 +64,22 @@ _TYPE_COLUMNS = [
     "type", "value", "share", "cost_basis", "unrealised_profit", "price_profit", "fx_profit",
     "rewards", "realised_profit", "total_profit", "dividends", "fees", "net_profit",
 ]  # fmt: skip
+_VIEWS = {"compact": N_("Compact"), "detailed": N_("Detailed")}
 _SEPARATE_COLUMNS = [
     "ticker", "name", "type", "currency", "value", "cost_basis", "total_profit", "invested",
     "returned", "fees", "net_profit",
 ]  # fmt: skip
+
+
+_ROW_HEIGHT = 35  # st.dataframe's default row height in pixels
+_SCROLLBAR = 12  # room below the last row for the horizontal scrollbar of a wide table
+
+
+def _full_height(rows: int) -> int:
+    """Height of a wide table that shows every row without scrolling down.
+
+    ``height="content"`` leaves the horizontal scrollbar over the last row."""
+    return (rows + 1) * _ROW_HEIGHT + 3 + _SCROLLBAR
 
 
 def _rounded(row: dict) -> dict:
@@ -77,28 +90,40 @@ def _share(part: float, whole: float) -> str | None:
     return common.percent(part / whole) if whole > 0 else None
 
 
+_METRIC_HEIGHT = 135  # pixels: a framed number with a percentage below it
+
+
+def _metric(cell, label: str, value: str, **kw) -> None:
+    """A headline number in a framed box, all boxes of the same size."""
+    cell.metric(label, value, border=True, height=_METRIC_HEIGHT, **kw)
+
+
 def _headline(rows: list[OverviewRow], *, investments: bool) -> None:
     total = summarize(rows)["total"]
     cost = total["cost_basis"]
     if investments:
         cells = [*st.columns(4), *st.columns(4)]
-        cells[0].metric(tr("Value"), common.number(total["value"]))
-        cells[1].metric(tr("Cost of holdings"), common.number(cost))
-        cells[2].metric(
+        _metric(cells[0], tr("Value"), common.number(total["value"]))
+        _metric(cells[1], tr("Cost of holdings"), common.number(cost))
+        _metric(
+            cells[2],
             tr("Unrealised profit"),
             common.number(total["unrealised_profit"], signed=True),
             delta=_share(total["unrealised_profit"], cost),
             help=tr("Value minus cost of what you still hold. The percentage is of that cost."),
         )
-        cells[3].metric(tr("Realised profit"), common.number(total["realised_profit"], signed=True))
-        cells[4].metric(tr("Dividends"), common.number(total["dividends"]))
-        cells[5].metric(tr("Fees"), common.number(total["fees"]))
-        cells[6].metric(tr("Net profit"), common.number(total["net_profit"], signed=True))
+        _metric(
+            cells[3], tr("Realised profit"), common.number(total["realised_profit"], signed=True)
+        )
+        _metric(cells[4], tr("Dividends"), common.number(total["dividends"]))
+        _metric(cells[5], tr("Fees"), common.number(total["fees"]))
+        _metric(cells[6], tr("Net profit"), common.number(total["net_profit"], signed=True))
     else:
         cells = st.columns(4)
-        cells[0].metric(tr("Value"), common.number(total["value"]))
-        cells[1].metric(tr("Still deposited"), common.number(cost))
-        cells[2].metric(
+        _metric(cells[0], tr("Value"), common.number(total["value"]))
+        _metric(cells[1], tr("Still deposited"), common.number(cost))
+        _metric(
+            cells[2],
             tr("Profit"),
             common.number(total["total_profit"], signed=True),
             delta=_share(total["total_profit"], cost),
@@ -124,6 +149,107 @@ def _tint(profit: float | None) -> str:
 def _tinted(rows: list[dict], by: str = "total_profit"):
     """The rows as a table whose lines are light green in profit and light red in loss."""
     return pd.DataFrame(rows).style.apply(lambda row: [_tint(row.get(by))] * len(row), axis=1)
+
+
+# --- compact view ---------------------------------------------------------------------------
+# The same rows as HTML, several numbers to a cell, so that the table fits the page.
+
+_PARTS = (
+    ("price_profit", N_("price")), ("fx_profit", N_("exchange rate")), ("rewards", N_("staking")),
+)  # fmt: skip
+
+
+def _signed(value: float | None) -> str:
+    return common.number(value, signed=True)
+
+
+def _quantity(value: float | None) -> str:
+    """Up to six decimals, without trailing zeros."""
+    text = common.number(value, 6)
+    decimal = common.number(0.5, 1)[1]
+    return text.rstrip("0").rstrip(decimal) if decimal in text else text
+
+
+def _instrument_lines(row: dict) -> list[Line]:
+    return [row["ticker"], *([row["name"]] if row.get("name") else []),
+            f"{row['type']} · {row['currency']}"]  # fmt: skip
+
+
+def _price_lines(row: dict) -> list[Line]:
+    lines: list[Line] = []
+    if row.get("last_price") is not None:
+        lines.append((tr("now"), common.number(row["last_price"], 2)))
+    if row.get("average_price") is not None:
+        lines.append((tr("bought at"), common.number(row["average_price"], 2)))
+    return lines
+
+
+def _value_lines(row: dict) -> list[Line]:
+    share = row.get("share")
+    lines: list[Line] = [common.number(row["value"])]
+    return lines if share is None else [*lines, common.percent(share, signed=False)]
+
+
+def _of_cost(profit: float | None, cost: float | None) -> list[Line]:
+    return [common.percent(profit / cost)] if profit is not None and cost and cost > 0 else []
+
+
+def _part_lines(row: dict) -> list[Line]:
+    return [
+        (tr(label), _signed(row[key]))
+        for key, label in _PARTS
+        if row.get(key) is not None and round(row[key]) != 0
+    ]
+
+
+def _compact_columns(first: Column, *, instruments: bool) -> list[Column]:
+    """Columns of the compact tables of investments: ``first`` names the row."""
+    holding = [
+        Column(tr("Quantity"), lambda r: [_quantity(r["quantity"])], style="plain"),
+        Column(tr("Price"), _price_lines,
+               tr("The last price, and the average buy price of the units you still hold, "
+                  "in the instrument's currency."), style="plain"),
+    ]  # fmt: skip
+    return [
+        first,
+        *(holding if instruments else []),
+        Column(tr("Value"), _value_lines, tr("And its share of the value of all investments.")),
+        Column(tr("Cost"), lambda r: [common.number(r["cost_basis"])],
+               tr("What the units you still hold cost. Oldest units are sold first.")),
+        Column(tr("Unrealised"),
+               lambda r: [_signed(r["unrealised_profit"]),
+                          *_of_cost(r["unrealised_profit"], r["cost_basis"])],
+               tr("Value minus cost of what you still hold; the percentage is of that cost.")),
+        Column(tr("Of which"), _part_lines,
+               tr("The unrealised profit by where it came from: price, exchange rate and "
+                  "staking rewards held at today's price. Parts that are zero are left out."),
+               style="small"),
+        Column(tr("Realised"), lambda r: [_signed(r["realised_profit"])],
+               tr("On units sold: what you got minus what they cost.")),
+        Column(tr("Dividends"), lambda r: [common.number(r["dividends"])]),
+        Column(tr("Fees"), lambda r: [common.number(r["fees"])]),
+        Column(tr("Net profit"), lambda r: [_signed(r["net_profit"]),
+                                            (tr("profit"), _signed(r["total_profit"]))],
+               tr("Profit plus dividends minus fees. Below, the profit: unrealised plus "
+                  "realised.")),
+    ]  # fmt: skip
+
+
+def _separate_columns() -> list[Column]:
+    return [
+        Column(tr("Instrument"), _instrument_lines, numeric=False),
+        Column(tr("Value"), lambda r: [common.number(r["value"])]),
+        Column(tr("Profit"), lambda r: [_signed(r["total_profit"]),
+                                        *_of_cost(r["total_profit"], r["cost_basis"])],
+               tr("Value minus the money still deposited; the percentage is relative to it.")),
+        Column(tr("Still deposited"), lambda r: [common.number(r["cost_basis"]),
+                                                 (tr("deposited"), common.number(r["invested"])),
+                                                 (tr("withdrawn"), common.number(r["returned"]))]),
+    ]  # fmt: skip
+
+
+def _compact(rows: list[dict], columns: list[Column]) -> None:
+    st.html(html_table(rows, columns, lambda row: _tint(row.get("total_profit"))))
 
 
 def _sales(loaded: common.Loaded, include_inactive: bool) -> None:
@@ -163,6 +289,7 @@ def _sales(loaded: common.Loaded, include_inactive: bool) -> None:
             "held": tr("Held (days)"),
         },
         hide_index=True,
+        height="content",
     )
 
 
@@ -238,10 +365,11 @@ def _against_target(rows: list[OverviewRow], base: str) -> None:
             ),
         },
         hide_index=True,
+        height="content",
     )
 
 
-def _spread(loaded: common.Loaded, rows: list[OverviewRow], whole: float) -> None:
+def _spread(loaded: common.Loaded, rows: list[OverviewRow], whole: float, compact: bool) -> None:
     """By currency, sector and country."""
     profiles = {
         loaded.data.instruments[i].ticker: profile for i, profile in loaded.profiles.items()
@@ -266,12 +394,18 @@ def _spread(loaded: common.Loaded, rows: list[OverviewRow], whole: float) -> Non
         with tab:
             if note:
                 st.caption(note)
-            st.dataframe(
-                _tinted(_groups(rows, field, whole, None if field == "currency" else label(field))),
-                column_config=_columns(),
-                column_order=[field, *_TYPE_COLUMNS[1:]],
-                hide_index=True,
-            )
+            groups = _groups(rows, field, whole, None if field == "currency" else label(field))
+            if compact:
+                first = Column(_columns()[field], lambda r, f=field: [r[f]], numeric=False)
+                _compact(groups, _compact_columns(first, instruments=False))
+            else:
+                st.dataframe(
+                    _tinted(groups),
+                    column_config=_columns(),
+                    column_order=[field, *_TYPE_COLUMNS[1:]],
+                    hide_index=True,
+                    height=_full_height(len(groups)),
+                )
     st.caption(
         tr(
             "Sector and country come from Yahoo for shares. Funds and coins have none of "
@@ -327,14 +461,18 @@ def _lots(loaded: common.Loaded, include_inactive: bool) -> None:
         )
 
 
-def _table(rows: list[OverviewRow], columns: list[str]) -> None:
+def _table(rows: list[OverviewRow], columns: list[str], compact: list[Column] | None) -> None:
+    """The instruments, as HTML with ``compact`` columns, else as a table of ``columns``."""
     whole = sum(row.value or 0.0 for row in rows)
+    if compact:
+        _compact([_with_share(asdict(row), whole) for row in rows], compact)
+        return
     st.dataframe(
         _tinted([_with_share(_rounded(asdict(row)), whole) for row in rows]),
         column_config=_columns(),
         column_order=columns,
         hide_index=True,
-        height=min(38 * (len(rows) + 1) + 2, 900),
+        height=_full_height(len(rows)),
     )
 
 
@@ -342,7 +480,23 @@ def render() -> None:
     st.title(tr("Overview"))
     loaded = common.portfolio()
     base = loaded.data.base_currency
-    include_inactive = st.toggle(tr("Include inactive instruments"), key="overview_inactive")
+    left, right = st.columns([3, 2])
+    include_inactive = left.toggle(tr("Include inactive instruments"), key="overview_inactive")
+    compact = (
+        right.radio(
+            tr("View"),
+            ["compact", "detailed"],
+            format_func=lambda view: tr(_VIEWS[view]),
+            horizontal=True,
+            key="overview_view",
+            label_visibility="collapsed",
+            help=tr(
+                "Compact: several numbers to a cell, to fit the page. Detailed: every number "
+                "in its own column; a click on a heading sorts by it."
+            ),
+        )
+        == "compact"
+    )
     rows = overview(loaded.data, loaded.today, include_inactive=include_inactive)
     if not rows:
         st.info(tr("No transactions yet. Add instruments in Settings, then transactions."))
@@ -367,17 +521,26 @@ def render() -> None:
 
         whole = sum(row.value or 0.0 for row in investments)
         st.subheader(tr("By type"))
-        st.dataframe(
-            _tinted(_groups(investments, "type", whole)),
-            column_config=_columns(),
-            column_order=_TYPE_COLUMNS,
-            hide_index=True,
-        )
+        by_type = _groups(investments, "type", whole)
+        if compact:
+            first = Column(tr("Type"), lambda r: [r["type"]], numeric=False)
+            _compact(by_type, _compact_columns(first, instruments=False))
+        else:
+            st.dataframe(
+                _tinted(by_type), column_config=_columns(), column_order=_TYPE_COLUMNS,
+                hide_index=True,
+                height=_full_height(len(by_type)),
+            )  # fmt: skip
         _against_target(investments, base)
-        _spread(loaded, investments, whole)
+        _spread(loaded, investments, whole, compact)
 
         st.subheader(tr("Instruments"))
-        _table(investments, list(_columns()))
+        instrument = Column(tr("Instrument"), _instrument_lines, numeric=False)
+        _table(
+            investments,
+            list(_columns()),
+            _compact_columns(instrument, instruments=True) if compact else None,
+        )
         _sales(loaded, include_inactive)
         _lots(loaded, include_inactive)
 
@@ -386,4 +549,4 @@ def render() -> None:
         _headline(separate, investments=False)
         if not investments:
             st.caption(tr("All amounts in {currency}.", currency=base))
-        _table(separate, _SEPARATE_COLUMNS)
+        _table(separate, _SEPARATE_COLUMNS, _separate_columns() if compact else None)

@@ -222,3 +222,16 @@ the Overview, and Eurostat's consumer price index for returns after inflation (m
   Overview used the trade currency, which gave no FX effect for a EUR share paid in CZK).
 - **Invested per period** — net new money per month and per year, split into securities, crypto and deposits.
 - **By type** — every Overview and Performance figure can be grouped by instrument type.
+- **Two views of the Overview** — *Compact* (the default) draws the wide tables (by type,
+  spread, instruments, savings) as HTML from `ui/html_table.py`, across the page, several
+  lines to a cell: ticker over name and type, last price over buy price, the unrealised
+  profit over its percentage, its parts (price, exchange rate, staking) one under another in
+  the next column, net profit over profit. *Detailed* keeps them as `st.dataframe`, every
+  number its own sortable column. `st.dataframe` cannot do two lines in a cell: it turns line
+  breaks into spaces and wraps only by column width, which stretching makes unpredictable.
+  The narrow tables (target, sales, purchases held) are `st.dataframe` in both views.
+- **No scrolling inside Overview tables** — every table but the purchases held shows all its
+  rows. The wide ones get a fixed height from Streamlit's default row height (35 px) plus
+  room for the horizontal scrollbar, which `height="content"` lays over the last row.
+- **Headline numbers in boxes** — framed `st.metric`s of one fixed height, so that a box
+  with a percentage below its number is not taller than the others.
